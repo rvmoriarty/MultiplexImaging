@@ -43,7 +43,8 @@ Registration Outputs:
 8. rigid_registration (folder)
 
 ## Image Registration using VALIS - Quest Version 
-You need to have a Quest allocation prior to starting. It's easy to get, you just have to ask. You will also need access to the Globus File Transfer system to move the image files between Quest's storage and FSMResfiles. These files can be HUGE and add up quickly (do not download/upload on your home internet) - Globus is the fastest way to transfer them. You will need to generate a shell script (.sh) to submit your SLURM job. 
+You need to have a Quest allocation prior to starting. It's easy to get, you just have to ask. You will also need access to the Globus File Transfer system to move the image files between Quest's storage and FSMResfiles. These files can be HUGE and add up quickly (do not download/upload on your home internet) - Globus is the fastest way to transfer them. You will need to generate a shell script (.sh) to submit your SLURM job. You can submit jobs using either the Quest OnDemand site or through the terminal using ssh. See the example submission script for details. 
+   
 
 
 
