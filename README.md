@@ -23,7 +23,7 @@ ImgID is a three-digit number that is generated during image acquisition. The DA
 Files will be written to the working directory. The script will only convert files that end in "Merged". One file will be written per image within the .lif file. 
 
 ## Image Registration using VALIS - Terminal Version 
-This script requires more work to get set up appropriately. [VALIS] (https://valis.readthedocs.io/en/latest/) itself requires Apache Maven, which is used for Java runtime environments (important for reading in whole-slide images). Depending on how you install VALIS itself, this might be easy, this might be hard. Choose your own adventure. See [their documentation] (https://valis.readthedocs.io/en/latest/installation.html) for details. 
+This script requires more work to get set up appropriately. [VALIS](https://valis.readthedocs.io/en/latest/) itself requires Apache Maven, which is used for Java runtime environments (important for reading in whole-slide images). Depending on how you install VALIS itself, this might be easy, this might be hard. Choose your own adventure. See [their documentation](https://valis.readthedocs.io/en/latest/installation.html) for details. 
 
 1. Move all files you want to register (and only those files) into a single directory. The script will try to register everything in that directory. 
 2. Initialize conda environment for valis registration (conda activate valis_env)
