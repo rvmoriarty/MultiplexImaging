@@ -23,7 +23,7 @@ ImgID is a three-digit number that is generated during image acquisition. The DA
 Files will be written to the working directory. The script will only convert files that end in "Merged". One file will be written per image within the .lif file. 
 
 ## Image Registration using VALIS - Terminal Version 
-This script requires more work to get set up appropriately. VALIS itself requires Apache Maven, which is used for Java runtime environments (important for reading in whole-slide images). Depending on how you install VALIS itself, this might be easy,  this might be hard. Choose your own adventure. 
+This script requires more work to get set up appropriately. [VALIS] (https://valis.readthedocs.io/en/latest/) itself requires Apache Maven, which is used for Java runtime environments (important for reading in whole-slide images). Depending on how you install VALIS itself, this might be easy, this might be hard. Choose your own adventure. See [their documentation] (https://valis.readthedocs.io/en/latest/installation.html) for details. 
 
 1. Move all files you want to register (and only those files) into a single directory. The script will try to register everything in that directory. 
 2. Initialize conda environment for valis registration (conda activate valis_env)
@@ -36,11 +36,11 @@ Registration Outputs:
 1. output_filename_metadata.json
 2. output_filename.ome.tiff
 3. valis_registration.log 
-4. data (folder)
-5. masks (folder)
-6. overlaps (folder)
-7. processed (folder)
-8. rigid_registration (folder)
+4. data: folder containing a summary spreadsheet of alignment resutls and a pickled version of the registrar that can be unpickled and used later.
+5. masks: folder containing the images with outlines of the registration mask drawn around them 
+6. overlaps: folder containing thumbnails of how the images would look if stacked without registration and how they look after registration 
+7. processed: folder containing thumbnails of the processed images
+8. rigid_registration: folder containing the thumbnails of how each image looks after performing rigid registration 
 
 ## Image Registration using VALIS - Quest Version 
 You need to have a Quest allocation prior to starting. It's easy to get, you just have to ask. You will also need access to the Globus File Transfer system to move the image files between Quest's storage and FSMResfiles. These files can be HUGE and add up quickly (do not download/upload on your home internet) - Globus is the fastest way to transfer them. You will need to generate a shell script (.sh) to submit your SLURM job. You can submit jobs using either the Quest OnDemand site or through the terminal using ssh. See the example submission script for details. 
