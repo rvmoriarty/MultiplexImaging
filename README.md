@@ -2,7 +2,7 @@
 
 Repository for code used for file conversion (Leica Image Format to OME-TIFF), image registration and nuclear/cellular segmentation of images used for multiplex imaging of NHP tissues. Important note: file conversion and VALIS registration require **DIFFERENT** environments due to package incompatibilities. Both environment files will be provided here. Most of the code here is run either in the terminal or on Northwestern University's Quest Computing Cluster.  
 
-All of these scripts should be runnable on laptop, but the registration can be computationally intense and may be better performed on the server. An example SLURM submission script and Quest submission directions will also be provided (when I get around to it). 
+All of these scripts should be runnable on laptop, but the registration can be computationally intense and may be better performed on the server. An example SLURM submission script and Quest submission directions are also provided. 
 
 ## File Conversion:
 
@@ -45,6 +45,9 @@ Registration Outputs:
 ## Image Registration using VALIS - Quest Version 
 You need to have a Quest allocation prior to starting. It's easy to get, you just have to ask. You will also need access to the Globus File Transfer system to move the image files between Quest's storage and FSMResfiles. These files can be HUGE and add up quickly (do not download/upload on your home internet) - Globus is the fastest way to transfer them. You will need to generate a shell script (.sh) to submit your SLURM job. You can submit jobs using either the Quest OnDemand site or through the terminal using ssh. See the example submission script for details. 
    
+## Nuclear Segmentation and Cell Intensity Calculations - Terminal Version 
+This script performs nuclear segmentation using [Cellpose-SAM](https://cellpose.readthedocs.io/en/latest/index.html), expands masks, and calculates pixel intensity statistics for all cells and non-DAPI channels. The only required inputs are the final, registered OME-TIFF and the output path where you would like the resulting CSV saved to. The segmentation file itself is saved as a numpy array, and two CSVs are generated - one describing the channels and indices and one containing the cell intensity statistics. 
+
 
 
 
