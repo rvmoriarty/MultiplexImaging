@@ -1,0 +1,15 @@
+name: mxif_segmentation
+channels:
+  - conda-forge
+  - bioconda
+  - defaults
+dependencies:
+  - cellpose
+  - tifffile
+  - pandas
+  - zarr
+  - scipy
+  - tqdm
+  - scikit-image
+  - dask
+prefix: /opt/anaconda3/envs/mxif_segmentation
