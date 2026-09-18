@@ -5,11 +5,12 @@ The only input needed is the registered OME-TIFF and a path to your desired outp
 
 Multiple output files are saved:
 - Cellpose-SAM outputs: saved as a _npy.file 
-- Image of the segmented output 
 - CSV of each channel index, the index of its corresponding background, and the cycle it and its background belong to
 - CSV of pixel intensity statistics for all cells in the image.   
 
 --RVM, September 2026 
+
+side note: if you're running on a cluster, you will likely need to use the full path for the pretrained model (until this is optimized using the distributed cellpose version)
 """
 
 #### Required Modules #### 
