@@ -5,12 +5,13 @@ The only input needed is the registered OME-TIFF and a path to your desired outp
 
 Multiple output files are saved:
 - Cellpose-SAM outputs: saved as a _npy.file 
+- Image of the segmented output 
 - CSV of each channel index, the index of its corresponding background, and the cycle it and its background belong to
 - CSV of pixel intensity statistics for all cells in the image.   
 
---RVM, September 2026 
+Generative AI was used to help with function structuring and efficiency; everything was manually inspected prior to use. 
 
-side note: if you're running on a cluster, you will likely need to use the full path for the pretrained model (until this is optimized using the distributed cellpose version)
+--RVM, September 2026 
 """
 
 #### Required Modules #### 
@@ -24,15 +25,14 @@ import os
 import zarr
 import dask.array as da
 import dask
-
-# import matplotlib.pyplot as plt
-
-import cellpose
-from cellpose import io, models, plot, utils
-model = models.CellposeModel(gpu=True, pretrained_model='cpsam_v2', use_bfloat16=False) #Use 32bit float instead of 16  
 from skimage.measure import regionprops
 from scipy.ndimage import distance_transform_edt
 from tqdm import tqdm
+
+import cellpose
+from cellpose import io, models, plot, utils
+# SUPER IMPORTANT - IF YOU ARE USING THIS ON QUEST AND YOUR CELLPOSE IS LOCATED SOMEWHERE ELSE YOU NEED TO CHANGE THE PATH OR IT WON'T WORK 
+model = models.CellposeModel(gpu=True, pretrained_model='/projects/p32893/scripts_and_tools/cpsam_v2', use_bfloat16=False) #Use 32bit float instead of 16  
 
 #### Standard Variables Used #### 
 FLUOR_MAP = { # Basic defaults of what each channel may be labeled with; corresponds to marker fluorophore used 
@@ -42,6 +42,7 @@ FLUOR_MAP = { # Basic defaults of what each channel may be labeled with; corresp
     "Cy5": "Cy5",
     "Cy3": "TRITC",
     "PE": "TRITC",
+    "TRITC": "TRITC",
     "AF488": "FITC",
     "FITC": "FITC",
     "DAPI": "DAPI"
@@ -100,27 +101,29 @@ def identify_marker_indices(channel_dataframe, marker_name="DAPI"):
 
 def extract_fluor(channel_name):
     """
-    Extract fluorophore from the channel name. This is another area where it's important to keep the naming convention consistent 
+    Extract fluorophore from the channel name. This is another area where it's important to keep the naming convention consistent! This is a helper function for identifying the background pair for each imaging cycle.  
 
     channel_name: string of the channel_name (duh)
     
-    returns the fluorophore/channel for a given marker 
+    returns the fluorophore/channel for a given marker
+     
     """
     if channel_name == "DAPI": 
         return "DAPI"
-    
+
     # Sometimes the file names have a specification that acquisition settings changed - this addresses that 
     if "ms" in channel_name:
     	channel_name = re.sub(r"_.*$", "", channel_name)
+    if "Bleach" in channel_name:
+    	channel_name = re.sub("Bleach-", "", channel_name)	
     if re.search("v\\d{1}", channel_name) is not None:
         channel_name = re.sub("_v\\d{1}", "", channel_name)
-        
+    
     return channel_name.split(".")[-1] # The fluorophore should always be the last piece of the channel name 
 
 def identify_background_pairs(channel_df):
     """
-    Find the layer that corresponds to what would be background/not fully bleached from the previous cycle, 
-    so pair DAPI-only with C1, C1 bleach with C2, etc 
+    Find the layer that corresponds to what would be background/not fully bleached from the previous cycle, so pair DAPI-only with C1, C1 bleach with C2, etc. This occasionally runs into issues if things are named oddly, so this will likely need to be improved.  
 
     channel_df should come from the larger channel dataframe made by identify_and_name_channels; returns a pandas dataframe of the pairs 
     
@@ -135,18 +138,23 @@ def identify_background_pairs(channel_df):
             continue
         
         bg_cycle = stain["Cycle"] - 0.5 # The background will always be a half-cycle before the cycle we care about 
+        print(stain)
         bg_fluor = FLUOR_MAP[stain["Channel"]]
         if "img_" in bg_fluor:
         	bg_fluor = bg_fluor.split("_")[-1]
         	print(f"new bgfluor: {bg_fluor}")
 		
+        if "Bleach" in bg_fluor:
+        	bg_fluor = bg_fluor.split("-")[-1]
+        	print(f"new bgfluor: {bg_fluor}")
+        
         bg = channel_df[
             (channel_df["Cycle"] == bg_cycle) &
-            (channel_df["Name"] == bg_fluor)
-        ]
+            (channel_df["Channel"] == bg_fluor)]
 
         if len(bg) == 0:
             print(f"No background found for {stain['Name']}")
+            print(channel_df[channel_df["Cycle"] == bg_cycle])
             continue
 
         bg = bg.iloc[0]
@@ -163,11 +171,9 @@ def identify_background_pairs(channel_df):
 
 def subset_channel_df(channel_dataframe, subset_list):
     """
-    Subset the larger channel dataframe made by identify_and_name_channels given a list of channels 
-    (either manually selected or selected by identify_marker_indices)
+    Subset the larger channel dataframe made by identify_and_name_channels given a list of channels (either manually selected or selected by identify_marker_indices). 
 
-    returns a dataframe containing only the rows matching the subset list 
-    
+    returns a dataframe containing only the rows matching the subset list. 
     """
     if all(isinstance(item, int) for item in subset_list):
         # If a list of channel indices is provided
@@ -188,7 +194,6 @@ def calculate_expansion_distance_map(masks):
 
     returns the distances from a given mask and the nearest labels 
     """
-
     background = (masks == 0)
     distances, indices = distance_transform_edt(background, return_distances=True, return_indices = True)
     nearest_labels = masks[indices[0], indices[1]]
@@ -199,7 +204,7 @@ def generate_expansion(masks, radius=24):
     Expand the cell mask generated by Cellpose-SAM by a given radius. Calls calculate_expansion_distance_map to determine how to expand cells in dense areas. 
 
     masks: generated by Cellpose-SAM
-    radii: the number of pixels to expand masks by. You can make a dictionary for multiple expansions or define a single pixel value. 1 pixel = 0.1601µm for our MxIF
+    radii: the number of pixels to expand masks by. You can make a dictionary for multiple expansions or define a single pixel value. 1 pixel = 0.1601µm for our MxIF acquired with the 40x air lens. 
 
     returns a dictionary of expanded masks, with the key indicating the radius 
     """
@@ -228,8 +233,7 @@ def _calculate_pixel_stats(px):
             "q1": np.nan,
             "q3": np.nan,
             "max": np.nan,
-            "mad": np.nan,
-        }
+            "mad": np.nan}
     return {
         "pixels": pixels.size,
         "mean": np.mean(pixels),
@@ -239,8 +243,7 @@ def _calculate_pixel_stats(px):
         "q1": np.percentile(pixels, 25),
         "q3": np.percentile(pixels, 75),
         "max": np.max(pixels),
-        "mad": np.median(np.abs(pixels - np.median(pixels))),
-    }
+        "mad": np.median(np.abs(pixels - np.median(pixels)))}
 
 def determine_cell_intensities(masks, image, background_pairs, batch_size=500):
     """
@@ -255,7 +258,7 @@ def determine_cell_intensities(masks, image, background_pairs, batch_size=500):
     """
 
     n_channels = image.shape[0]
-    # mask_diam, mask_array = utils.diameters(masks) # 
+    # mask_diam, mask_array = utils.diameters(masks) # this I think should be factored in at some point, but we can exclude it for now.  
 
     props = list(regionprops(masks))
     rows = []
@@ -275,16 +278,16 @@ def determine_cell_intensities(masks, image, background_pairs, batch_size=500):
     marker_pairs = []
     for index in background_pairs.itertuples(index=False):
         marker = index.Marker
-        if "DAPI" in marker:
-            continue # We aren't going to compare any of the DAPIs 
-        
         signal_index=int(index.Signal_Index)
         background_index = int(index.Background_Index)
         marker_pairs.append((marker, signal_index, background_index))
 
     for marker, signal_index, background_index in tqdm(marker_pairs, desc="Processing Markers"):
         print(f'Processing {marker}: signal={signal_index}, background={background_index}')
+        if marker == 'DAPI':
+            marker = f'{marker}_{signal_index}'
 
+        # intensity values are calculated in batches to help use less RAM; also an area for lots of improvement 
         for batch_start in range(0, len(props), batch_size):
             batch_props = props[batch_start:batch_start + batch_size]
 
@@ -319,8 +322,8 @@ def determine_cell_intensities(masks, image, background_pairs, batch_size=500):
                 for key, val in bg_stats.items():
                     cell_records[global_i]['row'][f'{marker}_bg_{key}'] = val
                     
-                #### ADD SOMETHING HERE TO ADDRESS PIXELS OUTSIDE OF THE CELL THAT DON'T BELONG TO ANY CELL #### 
-
+                #### ADD SOMETHING HERE TO ADDRESS PIXELS OUTSIDE OF THE CELL THAT DON'T BELONG TO ANY CELL - WE WNAT TO LOOK AT THE NATIVE FLUORESCENCE THAT JUST EXISTS IN THE IMAGE ####
+                
                 corrected = (cell_pixels - bg_pixels)
                 corrected_stats = _calculate_pixel_stats(corrected)
                 for key,val in corrected_stats.items():
@@ -346,10 +349,12 @@ def main():
     tiff_img = zarr.open(tifffile.imread(tiff_path, return_as='zarr'), mode='r')
     tiff_dask = da.from_zarr(tiff_img['0']) # the '0' indicates the least-compressed pyramid level with full resolution  
     print(f'OME-TIFF {samplename} loaded.')
-
+    
     channels = identify_and_name_channels(tiff_path)
+    #channels.to_csv("channels.csv") # We shouldn't need to write the channel info to a CSV, but it can be helpful for debugging 
     background_pairs = identify_background_pairs(channels).sort_values(["Signal_Cycle", "Signal_Index"])
-    bg_df = str(out_dir + samplename + "_index_dataframe.csv")
+    
+    bg_df = str(out_dir + "/" + samplename + "_index_dataframe.csv")
     background_pairs.to_csv(bg_df, index=False)
     nuclear_markers = identify_marker_indices(channels, "^DAPI")
     stained_markers = identify_marker_indices(channels, "\\.")
@@ -361,7 +366,7 @@ def main():
     masks, flows, _styles = model.eval(median_intensities)
     
     print('Expanding Cellpose-SAM masks')
-    output_segmentation = str(out_dir + samplename + "_MedianNuclearIntensity_CellposeSegmentation") # the suffix "_seg.npy" is automatically added
+    output_segmentation = str(out_dir + "/" + samplename + "_MedianNuclearIntensity_CellposeSegmentation") # the suffix "_seg.npy" is automatically added
     masks = generate_expansion(masks, args.expand_pixels)
     
     print(f'Saving Cellpose-SAM outputs as {output_segmentation}')
@@ -369,7 +374,7 @@ def main():
     print('Determining cell intensities')
     
     cell_intensities = determine_cell_intensities(masks, tiff_dask, background_pairs)
-    cell_intensity_output = str(out_dir + samplename + "_cell_intensities.csv")
+    cell_intensity_output = str(out_dir + "/" + samplename + "_cell_intensities.csv")
     cell_intensities.to_csv(cell_intensity_output, index = False)
 
 if __name__ == "__main__":
